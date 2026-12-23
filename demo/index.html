@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groove Surprisal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a drum-machine panel (step grid, transport) with surprisal readouts below it. */
+:root {
+  --bg: #f4f5f6; --panel: #ffffff; --ink: #15171b; --ink2: #5a5f69; --line: #dfe2e6;
+  --accent: #2a78d6; --step: #eceef1; --step-beat: #e1e5ea; --play: #eb6834;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111316; --panel: #1a1d21; --ink: #eceef1; --ink2: #a2a8b2; --line: #2b2f35;
+  --accent: #3987e5; --step: #24282d; --step-beat: #2c3137; --play: #d95926; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111316; --panel: #1a1d21; --ink: #eceef1; --ink2: #a2a8b2; --line: #2b2f35;
+  --accent: #3987e5; --step: #24282d; --step-beat: #2c3137; --play: #d95926; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 22px; }
+h1, h2 { font-family: var(--display); font-stretch: 112%; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 18px; font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+.lede { color: var(--ink2); }
+.eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); }
+header { display: grid; gap: 8px; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 16px; min-width: 0; }
+.transport { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, select, input { font: inherit; color: var(--ink); }
+.btn { background: var(--step); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--ink2); }
+.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); min-width: 78px; }
+select { background: var(--step); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
+label.tempo { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 13px; }
+label.tempo output { font-family: var(--mono); color: var(--ink); min-width: 3ch; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.seq { display: flex; flex-wrap: wrap; gap: 14px 18px; }
+.bar { display: grid; grid-template-columns: 24px repeat(16, minmax(0, 1fr)); gap: 3px; flex: 1 1 280px; min-width: 0; align-items: center; }
+.bar .lab { font: 500 12px var(--mono); color: var(--ink2); }
+.bar .barno { grid-column: 2 / -1; font: 500 11px var(--mono); color: var(--ink2); letter-spacing: .08em; }
+.cell { aspect-ratio: 1 / 1.25; border: 0; border-radius: 4px; padding: 0; cursor: pointer; position: relative;
+  background: color-mix(in oklab, var(--accent) calc(var(--s, 0) * 100%), var(--base, var(--step))); }
+.cell.beat { --base: var(--step-beat); }
+.cell::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; }
+.cell.on::after { background: var(--ink); box-shadow: 0 0 0 2px var(--panel); }
+.cell.now { outline: 2px solid var(--play); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--ink2); }
+.ramp { width: 120px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--step), var(--accent)); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); display: inline-block; }
+
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
+.stat { border-top: 2px solid var(--line); padding-top: 8px; display: grid; gap: 2px; min-width: 0; }
+.stat b { font: 600 26px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.stat b small { font-size: 13px; font-weight: 400; color: var(--ink2); }
+.stat span { font-size: 13px; color: var(--ink2); }
+.stat.key { border-top-color: var(--accent); }
+
+.notes { display: grid; gap: 10px; color: var(--ink2); font-size: 14px; }
+.notes code { font: 13px var(--mono); color: var(--ink); background: var(--step); padding: 1px 5px; border-radius: 4px; }
+.status { font-size: 13px; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">Drum pattern · learned surprisal</span>
+    <h1>Groove Surprisal</h1>
+    <p class="lede">Program a two-bar drum pattern. A transformer trained on 640,000 bars of drums scores how surprising each hit and each rest is. Darker steps are less expected. In listening data, more surprising patterns were heard as less regular, and people wanted to move to them a little less.</p>
+  </header>
+
+  <section class="panel" aria-label="Step sequencer">
+    <div class="transport">
+      <button class="btn primary" id="play" type="button">Play</button>
+      <select id="preset" aria-label="Load a pattern"></select>
+      <button class="btn" id="clear" type="button">Clear</button>
+      <label class="tempo" for="tempo">Tempo <input id="tempo" type="range" min="60" max="160" value="100"> <output id="tempoOut">100</output> BPM</label>
+    </div>
+    <div class="seq" id="seq"></div>
+    <div class="legend">
+      <span>Surprisal 0</span><span class="ramp" aria-hidden="true"></span><span>4 bits</span>
+      <span><span class="dot"></span> hit</span>
+      <span class="status" id="status">Loading model…</span>
+    </div>
+    <div class="readout">
+      <div class="stat key"><span>Heard once</span><b id="first">–<small> bits/step</small></b><span>Mean surprisal over the two bars</span></div>
+      <div class="stat"><span>Looped to 8 bars</span><b id="looped">–<small> bits/step</small></b><span>Repetition makes a loop predictable</span></div>
+      <div class="stat"><span>By instrument, heard once</span><b id="inst" style="font-size:15px;line-height:1.6">–</b><span>Bass drum · snare · hi-hat</span></div>
+    </div>
+  </section>
+
+  <section class="notes">
+    <h2 style="color:var(--ink)">How it works</h2>
+    <p>The grid has three layers (bass drum, snare, hi-hat) on sixteenth notes, the representation used in the Lucerne drum research. At each step the model sees everything played so far and the position in the bar, and predicts which combination of drums comes next. Surprisal is −log₂ of the probability it gave to what was actually played, so a rest where a hit was expected also counts.</p>
+    <p>The model was trained on Groove MIDI, Loop Loft and the Lakh MIDI clean subset, with every song that a rated pattern comes from removed. It never saw the rated patterns. "Looped to 8 bars" repeats your two bars to the length of the rated excerpts; repetition makes a loop predictable fast, so the looped value is always lower.</p>
+    <p>The same model runs from the command line on MIDI files: <code>groove-surprisal loop.mid --heatmap loop.png</code>. It runs here in your browser, with nothing sent anywhere.</p>
+  </section>
+</main>
+
+<script type="module">
+import { loadModel, surprisal } from "./model.js";
+
+const NAMES = ["Bass drum", "Snare", "Hi-hat"], STEPS = 32, LOOP = 128;
+const $ = (id) => document.getElementById(id);
+let model, data, rows = [[], [], []], firstInst = null, playing = false, timer = null, step = 0, ctx = null;
+
+// ---- sequencer grid ----
+const cells = [[], [], []];
+for (let b = 0; b < 2; b++) {
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  bar.innerHTML = `<span></span><span class="barno">BAR ${b + 1}</span>`;
+  for (let k = 0; k < 3; k++) {
+    const lab = document.createElement("span");
+    lab.className = "lab"; lab.textContent = ["BD", "SD", "HH"][k]; lab.title = NAMES[k];
+    bar.append(lab);
+    for (let i = 0; i < 16; i++) {
+      const t = b * 16 + i, c = document.createElement("button");
+      c.type = "button"; c.className = "cell" + (Math.floor(i / 4) % 2 ? " beat" : "");
+      c.id = `cell-${k}-${t}`;
+      c.addEventListener("click", () => { rows[k][t] ^= 1; render(); schedule(); });
+      cells[k][t] = c; bar.append(c);
+    }
+  }
+  $("seq").append(bar);
+}
+
+function setRows(strs) { rows = strs.map((s) => [...s.slice(0, STEPS).padEnd(STEPS, "0")].map(Number)); render(); schedule(); }
+
+function render() {
+  for (let k = 0; k < 3; k++) for (let t = 0; t < STEPS; t++) {
+    const c = cells[k][t], s = firstInst ? firstInst[k][t] : 0;
+    c.classList.toggle("on", !!rows[k][t]);
+    c.style.setProperty("--s", Math.min(s / 4, 1).toFixed(3));
+    c.setAttribute("aria-label", `${NAMES[k]}, step ${t + 1}: ${rows[k][t] ? "hit" : "rest"}${firstInst ? `, ${s.toFixed(2)} bits` : ""}`);
+    c.setAttribute("aria-pressed", rows[k][t] ? "true" : "false");
+  }
+}
+
+// ---- scoring ----
+let pending = null;
+function schedule() { clearTimeout(pending); pending = setTimeout(score, 40); }
+function mean(a) { return a.reduce((x, y) => x + y, 0) / a.length; }
+
+function score() {
+  if (!model) return;
+  const looped = rows.map((r) => Array.from({ length: LOOP }, (_, t) => r[t % STEPS]));
+  const res = surprisal(model, looped);
+  firstInst = res.inst.map((r) => r.slice(0, STEPS));
+  const first = mean(res.joint.slice(0, STEPS)), full = mean(res.joint);
+  $("first").innerHTML = `${first.toFixed(2)}<small> bits/step</small>`;
+  $("looped").innerHTML = `${full.toFixed(2)}<small> bits/step</small>`;
+  $("inst").textContent = firstInst.map((r) => mean(r).toFixed(2)).join(" · ");
+  render();
+}
+
+// ---- presets ----
+const presetRows = [];
+function addOption(name, r, select) {
+  let idx = presetRows.findIndex((p) => p.name === name);
+  if (idx < 0) { presetRows.push({ name, rows: r }); idx = presetRows.length - 1;
+    const o = document.createElement("option"); o.value = idx; o.textContent = name; $("preset").append(o); }
+  if (select) $("preset").value = idx;
+}
+$("preset").addEventListener("change", (e) => setRows(presetRows[+e.target.value].rows));
+$("clear").addEventListener("click", () => setRows(["", "", ""]));
+
+// ---- audio (synthesised kit) ----
+function noise(len) { const b = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+let noiseBuf;
+function hit(k, t) {
+  const g = ctx.createGain(); g.connect(ctx.destination);
+  if (k === 0) { const o = ctx.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); o.start(t); o.stop(t + 0.3); }
+  else { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = noiseBuf;
+    f.type = k === 1 ? "bandpass" : "highpass"; f.frequency.value = k === 1 ? 1800 : 7000;
+    const len = k === 1 ? 0.18 : 0.05; g.gain.setValueAtTime(k === 1 ? 0.6 : 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    s.connect(f); f.connect(g); s.start(t); s.stop(t + len); }
+}
+let next = 0;
+function tick() {
+  const dt = 60 / +$("tempo").value / 4;
+  while (next < ctx.currentTime + 0.1) {
+    const s = step % STEPS;
+    for (let k = 0; k < 3; k++) if (rows[k][s]) hit(k, next);
+    const when = (next - ctx.currentTime) * 1000;
+    setTimeout(() => { document.querySelectorAll(".cell.now").forEach((c) => c.classList.remove("now")); if (playing) for (let k = 0; k < 3; k++) cells[k][s].classList.add("now"); }, Math.max(when, 0));
+    next += dt; step++;
+  }
+}
+$("play").addEventListener("click", async () => {
+  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); noiseBuf = noise(0.3); }
+  await ctx.resume();
+  playing = !playing; $("play").textContent = playing ? "Stop" : "Play";
+  if (playing) { step = 0; next = ctx.currentTime + 0.05; timer = setInterval(tick, 25); }
+  else { clearInterval(timer); document.querySelectorAll(".cell.now").forEach((c) => c.classList.remove("now")); }
+});
+$("tempo").addEventListener("input", (e) => ($("tempoOut").textContent = e.target.value));
+
+// ---- boot ----
+try {
+  const [d, buf] = await Promise.all([fetch("demo_data.json").then((r) => r.json()), fetch("drum_lm.b64.txt").then((r) => r.text())]);
+  data = d; model = loadModel(Uint8Array.from(atob(buf), (c) => c.charCodeAt(0)).buffer, d.weights, d.config);
+  d.presets.forEach((p) => addOption(p.name, p.rows));
+  $("status").textContent = "Click steps to edit. Scores update as you go.";
+  setRows(d.presets[2].rows); $("preset").value = 2;
+} catch (err) {
+  $("status").textContent = `The model did not load (${err.message}). Reload the page to try again.`;
+}
+</script>
